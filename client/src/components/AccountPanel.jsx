@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, ShieldCheck } from 'lucide-react';
+import { X, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { api, rupees } from '../api';
 import { useModal } from '../useModal.js';
 
@@ -15,6 +15,10 @@ export default function AccountPanel({ user, subs, onClose, onPay, onAuthLost })
   useEffect(() => { api.getOrders().then((r) => setOrders(r.orders)).catch((e) => { if (e.status === 401) onAuthLost(); else setError(e.message); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = subs?.active;
+  // A renewal is queued after the plan that is running, so the plan is valid until the latest expiry of all active ones.
+  const activeSubs = (subs?.subscriptions || []).filter((s) => s.status === 'Active');
+  const startedOn = activeSubs.map((s) => s.startDate).filter(Boolean).sort()[0];
+  const validUntil = activeSubs.map((s) => s.expiryDate).filter(Boolean).sort().slice(-1)[0];
   const payBadge = (state) => { const [t, c] = PAY_LABEL[state] || ['Payment pending', 'wait']; return <span className={`status ${c}`}>{t}</span>; };
 
   return (
@@ -26,12 +30,13 @@ export default function AccountPanel({ user, subs, onClose, onPay, onAuthLost })
 
         <h3 className="acc-h">Subscription</h3>
         {active ? (
-          <div className="active-sub"><ShieldCheck size={22} aria-hidden="true" /><div><strong>{active.label} plan is active</strong><span>Started {day(active.startDate)} · expires {day(active.expiryDate)}</span></div></div>
+          <div className="active-sub"><ShieldCheck size={22} aria-hidden="true" /><div><strong>{active.label} plan is active</strong><span className="paid-line"><CheckCircle2 size={15} aria-hidden="true" /> Payment successful · booking confirmed</span><span>Started {day(startedOn || active.startDate)} · valid until {day(validUntil || active.expiryDate)}</span></div></div>
         ) : <p className="acc-empty">You have no active subscription. Choose a weekly or monthly plan on the page.</p>}
         {subs?.subscriptions?.filter((s) => s !== active).map((s) => (
           <div className="acc-row" key={s.id}>
             <div><strong>{s.label} subscription</strong><span>{rupees(s.price)}{s.expiryDate ? ` · ${s.status === 'Expired' ? 'expired' : 'until'} ${day(s.expiryDate)}` : ''}</span></div>
             <div className="acc-badges"><span className={`status ${STATUS_CLASS[s.status] || 'wait'}`}>{s.status}</span>
+              {s.status === 'Active' && <span className="status ok">Payment successful</span>}
               {s.status === 'Pending' && (s.paymentState === 'Pending Verification' ? payBadge(s.paymentState) : <button className="btn btn-primary btn-sm" onClick={() => onPay({ paymentId: s.paymentId, amount: s.price, reference: `${s.label} subscription`, title: `${s.label} subscription`, lines: [['Plan', `${s.label} subscription`], ['Duration', `${s.durationDays} days from verification`]] })}>{s.paymentState === 'Rejected' ? 'Fix payment' : 'Pay now'}</button>)}
             </div>
           </div>
@@ -46,6 +51,7 @@ export default function AccountPanel({ user, subs, onClose, onPay, onAuthLost })
             <div>
               <strong>{o.orderId}</strong><span>{day(o.createdAt)} · {rupees(o.total)}</span>
               <span className="acc-items">{o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</span>
+              {o.paymentState === 'Verified' && <span className="paid-line"><CheckCircle2 size={15} aria-hidden="true" /> Payment successful · booking confirmed</span>}
               {o.paymentState === 'Rejected' && <span className="acc-warn">Your payment details were not accepted. Please check the reference number and try again.</span>}
             </div>
             <div className="acc-badges">
