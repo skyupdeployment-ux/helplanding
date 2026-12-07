@@ -7,7 +7,7 @@ const UTR = /^[A-Za-z0-9]{10,30}$/;
 
 // UPI QR payment. The customer scans the QR, pays, and types the reference number.
 // "I have completed the payment" only sends the reference to Helppora: nothing is marked paid until an admin verifies it.
-export default function PaymentPanel({ payment, reference, lines, onSubmitted, onAuthLost }) {
+export default function PaymentPanel({ payment, reference, lines, onSubmitted, onVerified, onAuthLost }) {
   const [info, setInfo] = useState(null);
   const [infoError, setInfoError] = useState('');
   const [qrFailed, setQrFailed] = useState(false);
@@ -28,6 +28,9 @@ export default function PaymentPanel({ payment, reference, lines, onSubmitted, o
       onSubmitted();
     } catch (err) {
       if (err.status === 401) onAuthLost?.();
+      // Sent twice, or already checked by Helppora: that is not an error for the customer, so say it positively.
+      if (err.status === 409 && /already have your payment details/i.test(err.message || '')) { onSubmitted(); return; }
+      if (err.status === 409 && /already verified/i.test(err.message || '') && onVerified) { onVerified(); return; }
       setError(err.errors?.utr || err.message || 'Could not send your payment details. Please try again.');
       setBusy(false);
     }
