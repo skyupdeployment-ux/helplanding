@@ -100,6 +100,12 @@ export default function App() {
   };
   const choosePlan = async (p) => {
     if (!auth.user) { setAuthModal({ mode: 'signup', pending: null, message: `To subscribe to the ${p.label} plan,`, then: { plan: p } }); return; }
+    // A payment for this plan is already waiting for Helppora to verify. Paying again would not be recorded, so do not open the QR again.
+    if ((subs.subscriptions || []).some((x) => x.plan === p.plan && x.status === 'Pending' && x.paymentState === 'Pending Verification')) {
+      toasts.push(`Your ${p.label} payment was received and is being verified. Please do not pay again.`);
+      setAccountOpen(true);
+      return;
+    }
     setCheckout({ kind: 'subscription', plan: p });
   };
   const payExisting = (existing) => { setAccountOpen(false); setCartOpen(false); setCheckout({ kind: 'payment', existing }); };
