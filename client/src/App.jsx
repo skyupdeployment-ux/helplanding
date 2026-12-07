@@ -14,6 +14,7 @@ import SubscriptionSection from './components/SubscriptionSection.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import CheckoutModal from './components/CheckoutModal.jsx';
 import AccountPanel from './components/AccountPanel.jsx';
+import PaymentConfirmed from './components/PaymentConfirmed.jsx';
 import Toasts, { useToasts } from './components/Toasts.jsx';
 
 export default function App() {
@@ -235,6 +236,7 @@ export default function App() {
         <AccountPanel user={auth.user} subs={subs} onClose={() => setAccountOpen(false)} onPay={payExisting} onAuthLost={authLost} />
       )}
 
+      {shop && auth.user && <PaymentConfirmed user={auth.user} onViewAccount={() => setAccountOpen(true)} />}
       <Toasts list={toasts.list} dismiss={toasts.dismiss} />
 
       <Chatbot
