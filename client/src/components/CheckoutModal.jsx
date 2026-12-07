@@ -111,7 +111,7 @@ export default function CheckoutModal({ kind, user, cart, plan, existing, onClos
         {step === 'pay' && payment && (
           <>
             <h2 id="co-title" className="step-title">{title}</h2>
-            <PaymentPanel payment={payment} reference={ref} lines={lines.length ? lines : [['For', ref]]} onAuthLost={onAuthLost} onSubmitted={() => { setStep('submitted'); onChanged(); }} />
+            <PaymentPanel payment={payment} reference={ref} lines={lines.length ? lines : [['For', ref]]} onAuthLost={onAuthLost} onSubmitted={() => { setStep('submitted'); onChanged(); }} onVerified={() => { onChanged(); onClose(); onOpenAccount(); }} />
           </>
         )}
 
