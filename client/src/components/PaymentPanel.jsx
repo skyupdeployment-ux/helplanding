@@ -15,6 +15,7 @@ export default function PaymentPanel({ payment, reference, lines, onSubmitted, o
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [dynQr, setDynQr] = useState(''); // QR picture made here with the amount filled in
 
   useEffect(() => { api.getPaymentInfo().then(setInfo).catch((e) => { if (e.status === 401) onAuthLost?.(); else setInfoError(e.message); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -39,8 +40,16 @@ export default function PaymentPanel({ payment, reference, lines, onSubmitted, o
     try { await navigator.clipboard.writeText(info.upiId); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ }
   };
 
-  const qrOk = info?.hasQr && !qrFailed;
-  const upiLink = info?.upiId ? `upi://pay?pa=${encodeURIComponent(info.upiId)}&pn=${encodeURIComponent(info.payeeName || 'Helppora')}&am=${payment.amount}&cu=INR&tn=${encodeURIComponent(reference)}` : '';
+  // With a UPI ID saved in admin, the QR is made for this exact payment, so the payment app opens with the amount already filled in.
+  // Without one, the QR picture uploaded in admin is shown (it cannot carry an amount).
+  const upiLink = info?.upiId ? `upi://pay?pa=${info.upiId.trim()}&pn=${encodeURIComponent(info.payeeName || 'Helppora')}&am=${Number(payment.amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(String(reference).slice(0, 60))}` : '';
+  useEffect(() => {
+    let off = false;
+    if (!upiLink) { setDynQr(''); return undefined; }
+    import('qrcode').then((m) => (m.default || m).toDataURL(upiLink, { width: 560, margin: 2, errorCorrectionLevel: 'M' })).then((u) => { if (!off) setDynQr(u); }).catch(() => { if (!off) setDynQr(''); });
+    return () => { off = true; };
+  }, [upiLink]);
+  const qrOk = !!dynQr || (info?.hasQr && !qrFailed);
 
   return (
     <form onSubmit={submit} noValidate className="pay-panel">
@@ -59,8 +68,8 @@ export default function PaymentPanel({ payment, reference, lines, onSubmitted, o
           <div className="qr-card">
             {qrOk ? (
               <>
-                <img className="qr-img" src="/api/payments/qr" alt={`UPI QR code. Scan it with any UPI app to pay ${rupees(payment.amount)}`} width="280" height="280" onError={() => setQrFailed(true)} />
-                <p className="qr-caption">Scan with GPay, PhonePe, Paytm or any UPI app</p>
+                <img className="qr-img" src={dynQr || '/api/payments/qr'} alt={`UPI QR code. Scan it with any UPI app to pay ${rupees(payment.amount)}`} width="280" height="280" onError={() => { if (!dynQr) setQrFailed(true); }} />
+                <p className="qr-caption">{dynQr ? `Scan with GPay, PhonePe, Paytm or any UPI app. The amount ${rupees(payment.amount)} fills in by itself.` : 'Scan with GPay, PhonePe, Paytm or any UPI app'}</p>
               </>
             ) : (
               <div className="qr-missing" role="alert">
