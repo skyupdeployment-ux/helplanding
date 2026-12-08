@@ -4,6 +4,7 @@ import { api, rupees } from '../api';
 import { useModal } from '../useModal.js';
 
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const dayShort = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const PAY_LABEL = { 'Awaiting Payment': ['Payment pending', 'wait'], 'Pending Verification': ['Verifying payment', 'wait'], Verified: ['Paid', 'ok'], Rejected: ['Payment rejected', 'fail'] };
 const STATUS_CLASS = { Active: 'ok', Confirmed: 'ok', Completed: 'ok', 'In Progress': 'ok', Pending: 'wait', 'Pending Payment': 'wait', Expired: 'fail', Rejected: 'fail', Cancelled: 'fail' };
 
@@ -34,7 +35,7 @@ export default function AccountPanel({ user, subs, onClose, onPay, onAuthLost })
         ) : <p className="acc-empty">You have no active subscription. Choose a weekly or monthly plan on the page.</p>}
         {subs?.subscriptions?.filter((s) => s !== active).map((s) => (
           <div className="acc-row" key={s.id}>
-            <div><strong>{s.label} subscription</strong><span>{rupees(s.price)}{s.createdAt ? ` · paid ${day(s.createdAt)}` : ''}{s.startDate && s.expiryDate ? ` · ${s.status === 'Expired' ? 'ran' : 'runs'} ${day(s.startDate)} to ${day(s.expiryDate)}` : ''}</span></div>
+            <div><strong>{s.label} subscription</strong><span>{rupees(s.price)}{s.createdAt ? ` · paid ${day(s.createdAt)}` : ''}{s.startDate && s.expiryDate ? ` · ${s.status === 'Expired' ? 'ran' : 'runs'} ${dayShort(s.startDate)} to ${dayShort(s.expiryDate)}` : ''}</span></div>
             <div className="acc-badges"><span className={`status ${STATUS_CLASS[s.status] || 'wait'}`}>{s.status}</span>
               {s.status === 'Active' && <span className="status ok">Payment successful</span>}
               {s.status === 'Pending' && (s.paymentState === 'Pending Verification' ? payBadge(s.paymentState) : <button className="btn btn-primary btn-sm" onClick={() => onPay({ paymentId: s.paymentId, amount: s.price, reference: `${s.label} subscription`, title: `${s.label} subscription`, lines: [['Plan', `${s.label} subscription`], ['Duration', `${s.durationDays} days from verification`]] })}>{s.paymentState === 'Rejected' ? 'Fix payment' : 'Pay now'}</button>)}
