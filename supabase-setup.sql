@@ -289,10 +289,21 @@ insert into public.payment_settings (id) values (1) on conflict (id) do nothing;
 -- ============ Privacy: nobody can read these tables with the public keys ============
 -- Row Level Security on, and no policies: the public (anon) and logged-in-user keys see nothing.
 -- Only your server (its database connection, or the secret service key) can read and write.
+-- ============ Customer password reset links (forgot password) ============
+create table if not exists public.customer_reset_tokens (
+  token_hash  text primary key,
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null,
+  used_at     timestamptz
+);
+create index if not exists customer_reset_tokens_customer_idx on public.customer_reset_tokens (customer_id);
+
+
 do $$
 declare t text;
 begin
-  foreach t in array array['bookings','booking_notes','admin_users','admin_sessions','admin_reset_tokens','admin_audit','notifications','wa_conversations','wa_messages','admin_files','admin_file_blobs','customers','customer_sessions','app_meta','services','subscription_plans','cart_items','orders','order_items','subscriptions','payments','payment_settings']
+  foreach t in array array['bookings','booking_notes','admin_users','admin_sessions','admin_reset_tokens','admin_audit','notifications','wa_conversations','wa_messages','admin_files','admin_file_blobs','customers','customer_sessions','customer_reset_tokens','app_meta','services','subscription_plans','cart_items','orders','order_items','subscriptions','payments','payment_settings']
   loop
     execute format('alter table public.%I enable row level security', t);
     if exists (select 1 from pg_roles where rolname = 'anon') then
