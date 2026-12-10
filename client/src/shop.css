@@ -174,3 +174,16 @@ body:has(.drawer) .toasts { bottom: auto; top: 14px; }
 /* Service cards: plain white all over */
 .service-card.shop-card { background: #ffffff; }
 .svc-img-icon { height: 96px; }
+
+/* Collapsible manager section (Inside House Manager) */
+.manager-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.manager-toggle:focus-visible { outline: 3px solid var(--orange-dark, #9a4710); outline-offset: 6px; }
+.manager-toggle h2 { margin: 0; }
+.manager-chevron { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--orange-dark, #9a4710); box-shadow: 0 1px 4px rgba(80, 40, 10, 0.15); transition: transform 0.25s ease; }
+.manager-toggle[aria-expanded="true"] .manager-chevron { transform: rotate(180deg); }
+.manager.is-closed .manager-head { margin-bottom: 0; }
+.service-grid[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .manager-chevron { transition: none; } }
+
+/* Forgot password link under the password field */
+.forgot-link { justify-self: end; margin-top: 6px; font-size: 0.9rem; }
