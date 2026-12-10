@@ -155,12 +155,32 @@ export function createRepo(pool) {
       return many(`select ${cols} from customers where name ilike $1 escape '\\' or email ilike $1 escape '\\' or mobile ilike $1 escape '\\' or location ilike $1 escape '\\' order by created_at desc limit 2000`, [like]);
     },
     countCustomers: () => count('select count(*)::int n from customers'),
+    customerById: (id) => (isUuid(id) ? one('select * from customers where id = $1', [id]) : null),
+
+    // ---------- customer password reset links (single use, 30 minutes) ----------
+    // The table is created here the first time the server starts, so no extra SQL has to be run by hand.
+    ensureCustomerResetTable: () => q(`create table if not exists public.customer_reset_tokens (
+        token_hash  text primary key,
+        customer_id uuid not null references public.customers(id) on delete cascade,
+        created_at  timestamptz not null default now(),
+        expires_at  timestamptz not null,
+        used_at     timestamptz
+      );
+      create index if not exists customer_reset_tokens_customer_idx on public.customer_reset_tokens (customer_id);
+      alter table public.customer_reset_tokens enable row level security;`),
+    recentCustomerResetCount: (customerId) => count("select count(*)::int n from customer_reset_tokens where customer_id = $1 and created_at > now() - interval '1 hour'", [customerId]),
+    createCustomerResetToken: (t) => q('insert into customer_reset_tokens (token_hash, customer_id, expires_at) values ($1, $2, $3)', [t.tokenHash, t.customerId, t.expiresAt]),
+    validCustomerResetToken: (h) => one('select * from customer_reset_tokens where token_hash = $1 and used_at is null and expires_at > now()', [h]),
+    useCustomerResetToken: async (h) => (await q('update customer_reset_tokens set used_at = now() where token_hash = $1 and used_at is null and expires_at > now()', [h])).rowCount === 1,
+    setCustomerPassword: (id, passwordHash) => q('update customers set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [id, passwordHash]),
+    deleteCustomerSessionsOf: (customerId) => q('delete from customer_sessions where customer_id = $1', [customerId]),
 
     // ---------- housekeeping ----------
     purge: async () => {
       await q('delete from admin_sessions where expires_at < now() or absolute_expires_at < now()');
       await q('delete from customer_sessions where expires_at < now()');
       await q("delete from admin_reset_tokens where expires_at < now() - interval '1 day'");
+      await q("delete from customer_reset_tokens where expires_at < now() - interval '1 day'").catch(() => {});
       await q("delete from admin_audit where created_at < now() - interval '400 days'");
     },
     ping: async () => (await one('select 1 as ok')).ok === 1,
