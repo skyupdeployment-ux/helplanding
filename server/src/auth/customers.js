@@ -61,3 +61,30 @@ export async function readCustomerSession(repo, id) {
   return repo.customerBySession(sha256(id));
 }
 export const destroyCustomerSession = (repo, id) => repo.deleteCustomerSession(sha256(String(id)));
+
+// ---- forgot / reset password (single-use link, 30 minutes) ----
+// Returns { customer, token } or null when there is no such active account or too many links were asked for.
+export async function requestCustomerReset(repo, email, { maxPerHour = 3 } = {}) {
+  const customer = await repo.customerByEmail(normEmail(email));
+  if (!customer || customer.disabled) return null;
+  if ((await repo.recentCustomerResetCount(customer.id)) >= maxPerHour) return null;
+  const token = crypto.randomBytes(32).toString('base64url');
+  await repo.createCustomerResetToken({ tokenHash: sha256(token), customerId: customer.id, expiresAt: new Date(Date.now() + 30 * 60e3) });
+  return { customer, token };
+}
+export async function findCustomerReset(repo, token) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
+  return repo.validCustomerResetToken(sha256(token));
+}
+// Sets the new password. { customer } on success, { reason: 'invalid' | 'weak', message } otherwise. All old sessions end.
+export async function finishCustomerReset(repo, token, password) {
+  const rec = await findCustomerReset(repo, token);
+  const customer = rec && (await repo.customerById(rec.customerId));
+  if (!customer || customer.disabled) return { reason: 'invalid' };
+  const problem = passwordProblem(password, customer.email);
+  if (problem) return { reason: 'weak', message: problem };
+  if (!(await repo.useCustomerResetToken(sha256(token)))) return { reason: 'invalid' }; // used a moment ago by someone else
+  await repo.setCustomerPassword(customer.id, await hashPassword(password));
+  await repo.deleteCustomerSessionsOf(customer.id);
+  return { customer };
+}
