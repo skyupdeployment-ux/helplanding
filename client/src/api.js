@@ -23,6 +23,9 @@ export const api = {
   signup: (payload) => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   logout: () => request('/api/auth/logout', { method: 'POST', body: '{}' }),
+  forgotPassword: (email) => request('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  checkResetToken: (token) => request('/api/auth/reset/check', { method: 'POST', body: JSON.stringify({ token }) }),
+  resetPassword: (token, password) => request('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
   // Keeps a copy of a Book Now request. Never blocks WhatsApp: gives up after 1.5 seconds or on any error.
   saveRequest: (payload) =>
     Promise.race([
