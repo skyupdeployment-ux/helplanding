@@ -6,6 +6,7 @@ import { sendHtml, originGuard, rateLimit, parseCookies, attachment } from '../s
 import { authenticate, createUser, countUsers, findUserByEmail, findUserById, listUsers, setPassword, setDisabled, unlock, createResetToken, findResetToken, useResetToken, audit, normEmail, validEmail, ROLES } from '../auth/users.js';
 import { createSession, readSession, destroySession, destroyUserSessions, countUserSessions } from '../auth/sessions.js';
 import { passwordProblem, verifyPassword } from '../auth/password.js';
+import { requestCustomerReset } from '../auth/customers.js';
 import * as wa from '../whatsapp.js';
 import * as fileStore from '../files.js';
 import { renderDashboard, renderBookingsPage, renderCsv } from '../adminView.js';
@@ -195,6 +196,18 @@ export function createAdminRouter({ repo, cfg, log, store, mailer, storages }) {
     const q = String(req.query.q || '').trim().slice(0, 100);
     const o = await pageCtx(req, res);
     sendHtml(res, shopPages.customersWithShopPage(o, await repo.listCustomersWithSubscription(q), q));
+  }));
+
+  // A reset link for a customer who cannot log in. Staff send it to them (for example on WhatsApp). Shown once, works once.
+  r.post('/customers/:id/reset-link', wrap(async (req, res) => {
+    const c = await repo.customerById(req.params.id);
+    if (!c) return res.status(404).type('text').send('Not found');
+    const made = c.disabled ? null : await requestCustomerReset(repo, c.email, { maxPerHour: 10 });
+    if (!made) return back(res, '/admin/customers', 'err', 'A link could not be made. This customer is disabled, or 10 links were made in the last hour.');
+    await audit(repo, 'customer_reset_link', { user: req.admin.user, detail: c.id, ...ctxOf(req) });
+    const base = cfg.publicBaseUrl || `${req.protocol}://${req.get('host')}`;
+    res.set('Cache-Control', 'no-store');
+    sendHtml(res, shopPages.customerResetLinkPage(await pageCtx(req, res), c, `${base}/?reset=${made.token}`));
   }));
 
   r.get('/records/:id', wrap(async (req, res) => {
