@@ -7,6 +7,7 @@ import ManagerSection from './components/ManagerSection.jsx';
 import BookingForm from './components/BookingForm.jsx';
 import BookingModal from './components/BookingModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
+import ResetPasswordModal from './components/ResetPasswordModal.jsx';
 import AccountBar from './components/AccountBar.jsx';
 import Chatbot from './components/Chatbot.jsx';
 import Footer from './components/Footer.jsx';
@@ -25,6 +26,9 @@ export default function App() {
   // Customer account state. enabled=false (no database) means everyone books as a guest, like before.
   const [auth, setAuth] = useState({ ready: false, enabled: false, user: null });
   const [authModal, setAuthModal] = useState(null); // { mode, pending, message, then }
+  // The link in a password reset message ends with ?reset=<code>. Keep the code, and take it out of the address bar at once.
+  const [resetToken, setResetToken] = useState(() => { try { return new URLSearchParams(window.location.search).get('reset') || ''; } catch { return ''; } });
+  useEffect(() => { if (resetToken) window.history.replaceState({}, '', window.location.pathname + window.location.hash); }, [resetToken]);
 
   // Shop state
   const [plans, setPlans] = useState([]);
@@ -197,6 +201,15 @@ export default function App() {
           convenienceFee={catalog.convenienceFee}
           paymentMode={catalog.paymentMode}
           onClose={() => setSelected(null)}
+        />
+      )}
+
+      {resetToken && (
+        <ResetPasswordModal
+          token={resetToken}
+          onClose={() => setResetToken('')}
+          onAskAgain={() => { setResetToken(''); setAuthModal({ mode: 'forgot', pending: null }); }}
+          onDone={(user) => { setResetToken(''); setAuth({ ready: true, enabled: true, user }); toasts.push('Your password was changed. You are logged in.', 'success'); }}
         />
       )}
 
