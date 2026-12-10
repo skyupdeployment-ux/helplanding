@@ -7,7 +7,8 @@ import { getCatalog, createBooking, pay, createRequest } from './core.js';
 import { paymentMode } from './razorpay.js';
 import { startOrder, verifyPayment, handleWebhook } from './razorpayFlow.js';
 import { securityHeaders, httpsRedirect, corsFor, rateLimit, sendHtml, originGuard, parseCookies } from './security.js';
-import { validateSignup, signUp, authenticateCustomer, createCustomerSession, readCustomerSession, destroyCustomerSession, publicCustomer, SESSION_DAYS } from './auth/customers.js';
+import { validateSignup, signUp, authenticateCustomer, requestCustomerReset, findCustomerReset, finishCustomerReset, createCustomerSession, readCustomerSession, destroyCustomerSession, publicCustomer, SESSION_DAYS } from './auth/customers.js';
+import { normEmail, validEmail } from './auth/users.js';
 import { createAdminRouter } from './admin/router.js';
 import { createShopRouter } from './shop.js';
 import { CONVENIENCE_FEE, managers } from './services.js';
@@ -121,6 +122,43 @@ export function createApp({ cfg, log, repo, store, mailer, storages, env = proce
       return res.status(r.reason === 'locked' ? 429 : 401).json({ message: r.reason === 'locked' ? 'Too many wrong attempts. Please try again in 15 minutes.' : 'Wrong email or password.' });
     }
     await startSession(req, res, r.customer);
+    res.json({ user: publicCustomer(r.customer) });
+  }));
+  // ---- forgot / reset password ----
+  // With email set up (SMTP), the customer gets a link by email. Without it, the request becomes a notification in admin and
+  // staff send a reset link from the Customers page (for example on WhatsApp). The answer is the same whether or not the email has an account.
+  const forgotLimit = rateLimit({ windowMs: 60 * 60e3, max: 6, message: 'Too many requests. Please try again in an hour.' });
+  const resetLimit = rateLimit({ windowMs: 60 * 60e3, max: 20, message: 'Too many attempts. Please try again in an hour.' });
+  app.post('/api/auth/forgot', needDb, originGuard, forgotLimit, wrap(async (req, res) => {
+    const email = normEmail(typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 120) : '');
+    if (!validEmail(email)) return res.status(422).json({ message: 'Enter a valid email address.', errors: { email: 'Enter a valid email address.' } });
+    if (mailer?.configured) {
+      const r = await requestCustomerReset(repo, email);
+      if (r) {
+        const base = cfg.publicBaseUrl || `${req.protocol}://${req.get('host')}`;
+        mailer.send({ to: r.customer.email, subject: 'Reset your Helppora password', text: `Hello ${r.customer.name},\n\nSomeone asked to reset the password for your Helppora account.\n\nOpen this link within 30 minutes (it works once):\n${base}/?reset=${r.token}\n\nIf this was not you, ignore this email: your password stays the same.` })
+          .catch((e) => log.error('customer reset email failed', { error: e }));
+      }
+    } else {
+      const c = await repo.customerByEmail(email);
+      if (c && !c.disabled) {
+        const link = `/admin/customers?q=${encodeURIComponent(c.email)}`;
+        if (!(await repo.hasUnreadFor(link))) await repo.addNotification({ type: 'password_reset', title: `Password reset asked: ${c.name}`, body: `${c.mobile} · ${c.email}. Open Customers and press "Reset link".`, link });
+      }
+    }
+    res.json({ ok: true, delivery: mailer?.configured ? 'email' : 'manual' });
+  }));
+  app.post('/api/auth/reset/check', needDb, originGuard, resetLimit, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ valid: Boolean(await findCustomerReset(repo, req.body?.token)) });
+  }));
+  app.post('/api/auth/reset', needDb, originGuard, resetLimit, wrap(async (req, res) => {
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const r = await finishCustomerReset(repo, req.body?.token, password);
+    if (r.reason === 'weak') return res.status(422).json({ message: r.message, errors: { password: r.message } });
+    if (!r.customer) return res.status(400).json({ code: 'invalid', message: 'This link has expired or was already used. Please ask for a new one.' });
+    await startSession(req, res, r.customer); // signed in with the new password
+    log.info('customer password reset', { id: r.customer.id });
     res.json({ user: publicCustomer(r.customer) });
   }));
   app.post('/api/auth/logout', needDb, originGuard, wrap(async (req, res) => {
