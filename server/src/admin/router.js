@@ -165,9 +165,8 @@ export function createAdminRouter({ repo, cfg, log, store, mailer, storages }) {
         { href: '/admin', label: 'Dashboard', key: 'dash' }, { href: '/admin/bookings', label: 'Bookings &amp; enquiries', key: 'list' }, { href: '/admin/customers', label: 'Customers', key: 'cust' },
         { href: '/admin/orders', label: 'Orders', key: 'orders' }, { href: '/admin/payments', label: 'Payments', key: 'pay', badge: shop.paymentsToVerify }, { href: '/admin/subscriptions', label: 'Subscriptions', key: 'subs' },
         { href: '/admin/services', label: 'Services', key: 'svc' }, { href: '/admin/shop-settings', label: 'Plans &amp; payment', key: 'shopset' },
-        { href: '/admin/whatsapp', label: 'WhatsApp', key: 'wa', badge: waStats.unread }, { href: '/admin/files', label: 'Files', key: 'files' },
+        { href: '/admin/files', label: 'Files', key: 'files' },
         { href: '/admin/notifications', label: 'Notifications', key: 'noti', badge: unread }, { href: '/admin/settings', label: 'Settings', key: 'settings' },
-        { href: '/admin/bookings.csv', label: 'Download CSV', key: 'csv' },
       ],
       canDelete: (f) => me.role === 'owner' || f.uploadedBy === me.email,
     };
