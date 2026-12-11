@@ -242,6 +242,18 @@ export function createShopRepo(pool) {
     getPaymentSettings: async () => (await one('select payee_name, upi_id, qr_mime, (qr_data is not null) as has_qr, updated_at from payment_settings where id = 1')) || { payeeName: '', upiId: '', hasQr: false },
     getQr: async () => { const r = (await q('select qr_mime, qr_data from payment_settings where id = 1')).rows[0]; return r?.qr_data ? { mime: r.qr_mime, data: r.qr_data } : null; },
     savePaymentInfo: (payeeName, upiId, by) => q('update payment_settings set payee_name = $1, upi_id = $2, updated_at = now(), updated_by = $3 where id = 1', [payeeName, upiId, by]),
+    ensureServiceImagesTable: () => q(`create table if not exists public.service_images (
+        service_id text primary key,
+        mime       text not null,
+        data       bytea not null,
+        updated_at timestamptz not null default now()
+      );
+      alter table public.service_images enable row level security;`),
+    getServiceImage: async (id) => { const r = (await q('select mime, data, updated_at from service_images where service_id = $1', [String(id)])).rows[0]; return r || null; },
+    saveServiceImage: async (id, mime, data) => {
+      await q('insert into service_images (service_id, mime, data) values ($1, $2, $3) on conflict (service_id) do update set mime = $2, data = $3, updated_at = now()', [String(id), mime, data]);
+      return serviceRow(await one('update services set image_url = $2, updated_at = now() where id = $1 returning *', [String(id), `/api/service-image/${id}`]));
+    },
     saveQr: (mime, data, by) => q('update payment_settings set qr_mime = $1, qr_data = $2, updated_at = now(), updated_by = $3 where id = 1', [mime, data, by]),
 
     // ---------- admin: customers with their current subscription ----------
