@@ -396,15 +396,19 @@ export function createAdminRouter({ repo, cfg, log, store, mailer, storages }) {
     back(res, to, 'ok', 'Picture saved.');
   }));
   r.get('/services', wrap(async (req, res) => sendHtml(res, shopPages.servicesPage(await pageCtx(req, res), await repo.listServices({ all: true })))));
-  r.post('/services', wrap(async (req, res) => {
+  const svcAddUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 12, parts: 16 } }).single('picture');
+  r.post('/services', (req, res, next) => svcAddUpload(req, res, (err) => (err ? back(res, '/admin/services', 'err', err.code === 'LIMIT_FILE_SIZE' ? 'The picture is larger than 2 MB.' : 'The upload could not be read.') : next())), wrap(async (req, res) => {
     const { errors, data } = parseService(req.body);
     if (errors.length) return back(res, '/admin/services', 'err', errors.join(' '));
+    const pic = req.file && req.file.size ? { mime: imageMime(req.file.buffer), buf: req.file.buffer } : null;
+    if (pic && !pic.mime) return back(res, '/admin/services', 'err', 'Upload a PNG, JPG or WebP picture.');
     const base = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'service';
     let svc = null;
     for (let i = 0; i < 6 && !svc; i++) {
       try { svc = await repo.createService({ ...data, id: i ? `${base}-${i + 1}` : base }); } catch (e) { if (e.code !== '23505') throw e; }
     }
     if (!svc) return back(res, '/admin/services', 'err', 'Could not create the service. Try a different name.');
+    if (pic) await repo.saveServiceImage(svc.id, pic.mime, pic.buf);
     await audit(repo, 'service_created', { user: req.admin.user, detail: `${svc.id} · ₹${svc.amount}`, ...ctxOf(req) });
     back(res, '/admin/services', 'ok', `${svc.name} added.`);
   }));
