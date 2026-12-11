@@ -77,6 +77,12 @@ export function createApp({ cfg, log, repo, store, mailer, storages, env = proce
   app.use(express.json({ limit: '50kb' }));
   const limit = rateLimit({ windowMs: 10 * 60e3, max: 60 });
   // With a database the catalogue is the admin-managed services table (the shop is on); without one it is the built-in list.
+  // Pictures uploaded from the admin Services page. Public on purpose: they are shown on the website cards.
+  app.get('/api/service-image/:id', wrap(async (req, res) => {
+    const img = repo && /^[a-z0-9-]{1,60}$/.test(req.params.id) ? await repo.getServiceImage(req.params.id) : null;
+    if (!img) return res.status(404).type('text').send('Not found');
+    res.set({ 'Content-Type': img.mime, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cache-Control': 'public, max-age=300', 'Cross-Origin-Resource-Policy': 'cross-origin' }).send(img.data);
+  }));
   app.get('/api/services', wrap(async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!repo) return res.json({ ...getCatalog(), paymentMode: paymentMode(env), shop: false });
