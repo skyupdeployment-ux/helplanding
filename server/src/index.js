@@ -62,6 +62,7 @@ if (cfg.databaseUrl) {
     }
   }
   // Copies the built-in services into the database once; after that admins manage them in Admin > Services.
+  try { await repo.ensureServiceImagesTable(); } catch (error) { log.error('could not set up the service pictures table: picture upload will not work until it exists', { error }); }
   try { await repo.ensureCustomerResetTable(); } catch (error) { log.error('could not set up the password reset table: forgot password will not work until it exists', { error }); }
   try { const n = await repo.seedServicesOnce(builtInServices); if (n) log.info('services copied into the database', { count: n }); } catch (error) { log.error('could not set up the services table', { error }); process.exit(1); }
   const purge = () => repo.purge().catch((error) => log.warn('housekeeping failed', { error }));
