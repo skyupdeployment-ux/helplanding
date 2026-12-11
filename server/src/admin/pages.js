@@ -11,11 +11,7 @@ const page = (o, title, active, content) => frame({ title, active, user: o.user,
 export function dashboardExtras({ leads, wa, files, unread, recent, waConfigured }) {
   const card = (cls, n, label, small = '', href = '') => `<${href ? `a href="${href}" style="text-decoration:none;color:inherit"` : 'div'} class="stat ${cls}"><div class="n">${n}</div><div class="l">${label}</div>${small ? `<small>${small}</small>` : ''}</${href ? 'a' : 'div'}>`;
   const lead = LEAD_STATUSES.map((s) => card(s === 'Converted' ? 'g' : s === 'Rejected' ? 'r' : s === 'New' ? 'o' : '', leads[s] || 0, `Leads: ${esc(s)}`, '', '/admin/bookings')).join('');
-  return `<h2>Leads</h2><div class="cards">${lead}</div>
-<h2>Messages, files and alerts</h2><div class="cards">
-${card('o', wa.conversations, 'WhatsApp chats', waConfigured ? `${wa.messages} messages` : 'sending not set up yet', '/admin/whatsapp')}
-${card(wa.unread ? 'r' : '', wa.unread, 'Unread WhatsApp messages', '', '/admin/whatsapp')}
-${card('', files.count, 'Uploaded files', kb(files.bytes), '/admin/files')}
+  return `<h2>Alerts</h2><div class="cards">
 ${card(unread ? 'r' : '', unread, 'Unread notifications', '', '/admin/notifications')}</div>
 <div class="panel" style="margin-bottom:18px"><h2>Latest notifications</h2>${recent.length ? recent.map((n) => `<a class="noti${n.read ? '' : ' unread'}" href="${esc(n.link || '/admin/notifications')}" style="text-decoration:none;color:inherit"><span>${esc(n.title)}<br><small>${esc(n.body)}</small></span><small>${esc(when(n.createdAt))}</small></a>`).join('') : '<div class="empty">Nothing yet. New enquiries, payments and WhatsApp messages show up here.</div>'}</div>`;
 }
