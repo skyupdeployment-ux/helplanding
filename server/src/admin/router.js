@@ -385,6 +385,17 @@ export function createAdminRouter({ repo, cfg, log, store, mailer, storages }) {
     if (imageUrl && !/^(https:\/\/[^\s"'<>]+|\/[A-Za-z0-9._~\/-]+)$/.test(imageUrl)) errors.push('The image address must start with https:// or /.');
     return { errors, data: { manager: b.manager, name: t(b.name, 80), short: t(b.short, 160), description: t(b.description, 600), details, amount, imageUrl, active: b.active === '1' } };
   };
+  const svcImgUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 2, parts: 4 } }).single('picture');
+  r.post('/services/:id/image', (req, res, next) => svcImgUpload(req, res, (err) => (err ? back(res, `/admin/services/${encodeURIComponent(req.params.id)}`, 'err', err.code === 'LIMIT_FILE_SIZE' ? 'The picture is larger than 2 MB.' : 'The upload could not be read.') : next())), wrap(async (req, res) => {
+    const to = `/admin/services/${encodeURIComponent(req.params.id)}`;
+    const f = req.file, mime = f && imageMime(f.buffer);
+    if (!mime) return back(res, to, 'err', 'Upload a PNG, JPG or WebP picture.');
+    if (!/^[a-z0-9-]{1,60}$/.test(req.params.id)) return res.status(404).type('text').send('Not found');
+    const svc = await repo.saveServiceImage(req.params.id, mime, f.buffer);
+    if (!svc) return res.status(404).type('text').send('Not found');
+    await audit(repo, 'service_image_uploaded', { user: req.admin.user, detail: `${svc.id} · ${mime}, ${f.size} bytes`, ...ctxOf(req) });
+    back(res, to, 'ok', 'Picture saved.');
+  }));
   r.get('/services', wrap(async (req, res) => sendHtml(res, shopPages.servicesPage(await pageCtx(req, res), await repo.listServices({ all: true })))));
   r.post('/services', wrap(async (req, res) => {
     const { errors, data } = parseService(req.body);
