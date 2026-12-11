@@ -86,14 +86,14 @@ ${chips('/admin/subscriptions', [['', 'All'], ['Active', `Active (${counts.Activ
 }
 
 // ---------- services ----------
-const serviceForm = (action, s = {}, submit = 'Save') => `<form method="post" action="${action}">
+const serviceForm = (action, s = {}, submit = 'Save', withPicture = false) => `<form method="post" action="${action}"${withPicture ? ' enctype="multipart/form-data"' : ''}>
 <div class="f"><label for="name">Service name</label><input id="name" name="name" value="${esc(s.name || '')}" required minlength="2" maxlength="80"></div>
 <div class="f"><label for="manager">Section</label><select id="manager" name="manager"><option value="inside"${s.manager === 'inside' ? ' selected' : ''}>Inside House Manager</option><option value="outside"${s.manager === 'outside' ? ' selected' : ''}>Outside House Manager</option></select></div>
 <div class="f"><label for="amount">Price (₹)</label><input id="amount" name="amount" type="number" min="0" max="1000000" step="1" value="${esc(s.amount ?? '')}" required></div>
 <div class="f"><label for="short">Short line (shown on the card)</label><input id="short" name="short" value="${esc(s.short || '')}" maxlength="160"></div>
 <div class="f"><label for="description">Description</label><textarea id="description" name="description" maxlength="600">${esc(s.description || '')}</textarea></div>
 <div class="f"><label for="details">What is included (one per line)</label><textarea id="details" name="details" maxlength="900">${esc((s.details || []).join('\n'))}</textarea></div>
-<div class="f"><label for="imageUrl">Image address (https://… or /image.jpg, optional)</label><input id="imageUrl" name="imageUrl" value="${esc(s.imageUrl || '')}" maxlength="500" placeholder="https://"></div>
+${withPicture ? '<div class="f"><label for="picture">Picture (PNG, JPG or WebP, up to 2 MB, optional)</label><input id="picture" name="picture" type="file" accept="image/png,image/jpeg,image/webp"></div>' : ''}<input type="hidden" name="imageUrl" value="${esc(s.imageUrl || '')}">
 <div class="f row"><input id="active" name="active" type="checkbox" value="1"${s.active === false ? '' : ' checked'}><label for="active">Shown on the website</label></div>
 <button class="btn2" type="submit">${esc(submit)}</button></form>`;
 export function servicesPage(o, list) {
@@ -101,7 +101,7 @@ export function servicesPage(o, list) {
 <td>${esc(inr(s.amount))}</td><td>${s.active ? tag('Active') : '<span class="st wait">Hidden</span>'}</td></tr>`).join('');
   const content = `${MODULE_CSS}<h1>Services</h1><p class="sub">What customers can add to their cart. Price changes apply to new carts and orders straight away; old orders keep the price they were placed at.</p>
 <div class="wrap">${list.length ? `<table style="min-width:520px"><thead><tr><th></th><th>Service</th><th>Price</th><th>Website</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">No services yet. Add the first one below.</div>'}</div>
-<div class="panel" style="margin-top:18px;max-width:640px"><h2>Add a service</h2>${serviceForm('/admin/services', {}, 'Add service')}</div>`;
+<div class="panel" style="margin-top:18px;max-width:640px"><h2>Add a service</h2>${serviceForm('/admin/services', {}, 'Add service', true)}</div>`;
   return page(o, 'Services', 'svc', content);
 }
 export function serviceEditPage(o, s) {
