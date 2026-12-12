@@ -70,6 +70,18 @@ export function createShopRepo(pool) {
       });
     },
 
+    // One time: give the built-in services their pictures (client/public/services/<id>.svg). Later changes in the admin are never overwritten.
+    async seedServiceImagesOnce(ids) {
+      return tx(async (c) => {
+        await c.query("select pg_advisory_xact_lock(7002)");
+        if ((await c.query("select 1 from app_meta where key = 'service_images_seeded'")).rowCount) return 0;
+        let n = 0;
+        for (const id of ids) n += (await c.query("update services set image_url = $2 where id = $1 and coalesce(image_url, '') = ''", [id, `/services/${id}.svg`])).rowCount;
+        await c.query("insert into app_meta (key, value) values ('service_images_seeded', now()::text)");
+        return n;
+      });
+    },
+
     // ---------- services ----------
     listServices: async ({ all = false } = {}) => (await many(`select * from services ${all ? '' : 'where active'} order by sort_order, name`)).map(serviceRow),
     getService: async (id) => serviceRow(await one('select * from services where id = $1', [String(id)])),
