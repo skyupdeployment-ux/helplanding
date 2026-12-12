@@ -65,6 +65,7 @@ if (cfg.databaseUrl) {
   try { await repo.ensureServiceImagesTable(); } catch (error) { log.error('could not set up the service pictures table: picture upload will not work until it exists', { error }); }
   try { await repo.ensureCustomerResetTable(); } catch (error) { log.error('could not set up the password reset table: forgot password will not work until it exists', { error }); }
   try { const n = await repo.seedServicesOnce(builtInServices); if (n) log.info('services copied into the database', { count: n }); } catch (error) { log.error('could not set up the services table', { error }); process.exit(1); }
+  try { const n = await repo.seedServiceImagesOnce(['housekeeping', 'food', 'home-medical', 'miscellaneous', 'medical', 'bank', 'shopping', 'travel', 'kitchen-management', 'grocery-delivery-assistance']); if (n) log.info('service pictures added', { count: n }); } catch (error) { log.error('could not add the service pictures', { error }); }
   const purge = () => repo.purge().catch((error) => log.warn('housekeeping failed', { error }));
   purge();
   setInterval(purge, 3600e3).unref(); // removes expired sessions and reset links
