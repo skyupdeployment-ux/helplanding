@@ -155,14 +155,8 @@ export function renderDashboard(rows, { user = '', note = '', storeName = '', no
   const statuses = Object.entries(s.byStatus).sort((a, b) => b[1] - a[1]);
   const recent = rows.slice(0, 8);
   const content = `<h1>Dashboard</h1><p class="sub">Live numbers from your ${s.total ? 'real ' : ''}records. Nothing on this page is sample data.</p>
-<div class="cards">
-${card('o', s.total, 'Total records', `${s.today} new today · ${s.week} in 7 days`)}
-${card('', s.bookings, 'Bookings (service popup)')}
-${card('', s.enquiries, 'Enquiries (Book Now form)')}
-${card('g', s.confirmed, 'Confirmed &amp; paid')}
-${card('', s.awaiting, 'Awaiting payment')}
-${card('r', s.failed, 'Payment failed')}
-${card('g', esc(inr(s.collected) || '₹0'), 'Collected (confirmed)', s.demoPayments ? 'includes demo payments' : '')}
+<h2>Enquiries</h2><div class="cards">
+<a href="/admin/bookings" style="text-decoration:none;color:inherit" class="stat o"><div class="n">${s.enquiries}</div><div class="l">Enquiries</div><small>${s.today} new today · ${s.week} records in 7 days</small></a>
 </div>
 ${extraHtml}
 <div class="grid2"><div class="panel"><h2>Last 14 days</h2>${dailyChart(s.series)}<div class="legend"><span><i style="background:var(--orange)"></i>Bookings</span><span><i style="background:var(--green)"></i>Enquiries</span></div></div>
