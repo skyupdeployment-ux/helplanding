@@ -70,6 +70,21 @@ export function createShopRepo(pool) {
       });
     },
 
+    // One time (12 Dec 2026): bring back any built-in service that is missing. Services that still exist are left alone.
+    async restoreBuiltInServicesOnce(list) {
+      return tx(async (c) => {
+        await c.query("select pg_advisory_xact_lock(7003)");
+        if ((await c.query("select 1 from app_meta where key = 'services_restored_1'")).rowCount) return 0;
+        let n = 0, i = 0;
+        for (const s of list) {
+          n += (await c.query('insert into services (id, manager, name, short, description, details, amount, sort_order) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict (id) do nothing',
+            [s.id, s.manager, s.name, s.short || '', s.description || '', JSON.stringify(s.details || []), s.amount, (i += 10)])).rowCount;
+        }
+        await c.query("insert into app_meta (key, value) values ('services_restored_1', now()::text)");
+        return n;
+      });
+    },
+
     // One time: give the built-in services their pictures (client/public/services/<id>.svg). Later changes in the admin are never overwritten.
     async seedServiceImagesOnce(ids) {
       return tx(async (c) => {
