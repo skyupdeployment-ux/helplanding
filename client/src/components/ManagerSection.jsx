@@ -1,6 +1,8 @@
 import ServiceCard from './ServiceCard.jsx';
+import { HIDDEN_MANAGER_IDS } from '../config.js';
 
 export default function ManagerSection({ manager, services, onSelect, shop, onAdd, busyId, qtyOf }) {
+  if (HIDDEN_MANAGER_IDS.includes(manager.id)) return null; // hidden in config.js
   return (
     <section className={`manager manager-${manager.id}`} aria-labelledby={`${manager.id}-title`}>
       <div className="manager-head">
